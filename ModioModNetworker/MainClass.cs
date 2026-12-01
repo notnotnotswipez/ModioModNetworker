@@ -42,6 +42,7 @@ using LabFusion.Downloading.ModIO;
 using ThunderstoreModAssistant.Utilities;
 using LabFusion.Network.Serialization;
 using LabFusion.UI.Popups;
+using MelonLoader.Utils;
 
 namespace ModioModNetworker
 {
@@ -52,8 +53,7 @@ namespace ModioModNetworker
     
     public class MainClass : MelonMod
     {
-
-        private static string MODIO_MODNETWORKER_DIRECTORY = MelonUtils.GameDirectory + "/ModIoModNetworker";
+        private static string MODIO_MODNETWORKER_DIRECTORY = MelonEnvironment.GameRootDirectory + "/ModIoModNetworker";
         private static string MODIO_AUTH_TXT_DIRECTORY = MODIO_MODNETWORKER_DIRECTORY+"/auth.txt";
         private static string MODIO_BLACKLIST_TXT_DIRECTORY = MODIO_MODNETWORKER_DIRECTORY+"/blacklist.txt";
 
@@ -122,7 +122,7 @@ namespace ModioModNetworker
 
 
             melonPreferencesCategory = MelonPreferences.CreateCategory("ModioModNetworker");
-            melonPreferencesCategory.SetFilePath(MelonUtils.UserDataDirectory + "/ModioModNetworker.cfg");
+            melonPreferencesCategory.SetFilePath(MelonEnvironment.UserDataDirectory + "/ModioModNetworker.cfg");
             modsDirectory =
                 melonPreferencesCategory.CreateEntry<string>("ModDirectoryPath",
                     Application.persistentDataPath + "/Mods");
@@ -476,11 +476,13 @@ namespace ModioModNetworker
                                 return;
                             }
 
+                            MelonLogger.Msg("[MainClass] Adding avatar mod to queue: " + modInfo.modId);
                             ModFileManager.AddToQueue(new DownloadQueueElement()
                             {
                                 associatedPlayer = null,
                                 info = modInfo,
-                                notify = false
+                                notify = false,
+                                Priority = FilePriority.AvatarPriority
                             });
                         }
                     }
@@ -628,10 +630,12 @@ namespace ModioModNetworker
                 toRemoveSubscribedModIoIds.Add(modInfo.numericalId);
             }
 
+            // MelonLogger.Msg("[MainClass] ReceiveSubModInfo - Adding mod to queue: " + modInfo.modId);
             ModFileManager.AddToQueue(new DownloadQueueElement()
             {
                 associatedPlayer = null,
-                info = modInfo
+                info = modInfo,
+                Priority = FilePriority.SpawnablePriority
             }, ignoreTag);
 
             subscribedModIoNumericalIds.Add(modInfo.numericalId);
@@ -705,7 +709,11 @@ namespace ModioModNetworker
 
                     Data.ModInfo modInfo = Data.ModInfo.MakeFromDynamic((dynamic)modEntry["modfile"], name);
                     modInfo.isValidMod = false;
-                    modInfo.mature = ((int)modEntry["maturity_option"]) > 0;
+                    modInfo.mature = false;
+                    if (modEntry["maturity_option"] != null)
+                    {
+                        modInfo.mature = ((int)modEntry["maturity_option"]) > 0;
+                    }
                     modInfo.modName = modTitle;
                     modInfo.thumbnailLink = thumbnailLink;
                     modInfo.modSummary = summary;
@@ -837,7 +845,11 @@ namespace ModioModNetworker
 
                     Data.ModInfo modInfo = Data.ModInfo.MakeFromDynamic((dynamic)sub["modfile"], name);
                     modInfo.isValidMod = false;
-                    modInfo.mature = (int)sub["maturity_option"] > 0;
+                    modInfo.mature = false;
+                    if (sub["maturity_option"] != null)
+                    {
+                        modInfo.mature = (int)sub["maturity_option"] > 0;
+                    }
                     modInfo.modName = modTitle;
                     modInfo.thumbnailLink = thumbnailLink;
                     modInfo.modSummary = summary;
@@ -1159,6 +1171,7 @@ namespace ModioModNetworker
 
         private void SendAllMods()
         {
+            MelonLogger.Msg("[MainClass] SendAllMods called - " + subscribedMods.Count + " mods to send");
             int index = 0;
             foreach (Data.ModInfo id in subscribedMods)
             {
