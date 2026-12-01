@@ -342,7 +342,6 @@ namespace ModioModNetworker
 
                     int nextProgress = 5;
                     int IncrementProgress = 10;
-                    bool notified = false;
                     using (FileStream fs = new FileStream(path, FileMode.CreateNew))
                     {
                         while ((bytesReceived = await streamToReadFrom.ReadAsync(buffer, 0, buffer.Length)) > 0)
@@ -351,22 +350,6 @@ namespace ModioModNetworker
                             bytesRead += bytesReceived;
 
                             double percentage = (double)bytesRead / totalBytes * 100;
-
-                            if (percentage >= 50 && !notified)
-                            {
-                                notified = true;
-                                if (MainClass.notificationToggle)
-                                {
-                                    Notifier.Send(new Notification()
-                                    {
-                                        Title = new NotificationText($"Download Progress"),
-                                        Message = new NotificationText($"Asset is {percentage:F0}% downloaded"),
-                                        PopupLength = 1f,
-                                        SaveToMenu = false,
-                                        ShowPopup = true,
-                                    });
-                                }
-                            }
                             
                             if (percentage >= nextProgress)
                             {
