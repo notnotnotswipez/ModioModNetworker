@@ -155,6 +155,10 @@ namespace ModioModNetworker
 
                 if (queue.Count > 0)
                 {
+                    MelonLogger.Msg($"[Queue] Queue has {queue.Count} items - Priorities: {string.Join(", ", queue.Select(x => x.Priority.ToString()))}");
+                    // Sort by priority: level first, then avatar, then spawnables
+                    queue.Sort((a, b) => a.Priority.CompareTo(b.Priority));
+                    MelonLogger.Msg("[Queue] Sorted queue by priority (LevelPriority=0, AvatarPriority=1, SpawnablePriority=2)");
                     DownloadQueueElement queueElement = queue[0];
                     if (queueElement.info.Download())
                     {
@@ -256,6 +260,7 @@ namespace ModioModNetworker
             }
 
             queue.Add(queueElement);
+            MelonLogger.Msg($"[Queue] Added mod {queueElement.info.modId} (Priority: {queueElement.Priority}, AssociatedPlayer: {queueElement.associatedPlayer?.ToString() ?? "null"})");
             return true;
         }
 
@@ -304,18 +309,24 @@ namespace ModioModNetworker
                             await fs.WriteAsync(buffer, 0, bytesReceived);
                             bytesRead += bytesReceived;
 
-                            double percentage = (double) bytesRead / totalBytes * 100;
+                            double percentage = (double)bytesRead / totalBytes * 100;
+                            if (percentage % 20.0 == 0.0)
+                            {
+                                MelonLogger.Msg($"[Download] Progress: {percentage:F2}% for {path}");
+                            }
                             OnDownloadProgressChanged(percentage);
                         }
                     }
                 }
 
+                MelonLogger.Msg("[Download] Download completed for " + path);
                 OnDownloadFileCompleted();
             }
         }
 
         public static async Task DownloadFileAsync(string url, string path)
         {
+            MelonLogger.Msg("[Download] DownloadFileAsync started for " + url + " -> " + path);
             /*HttpWebRequest request = (HttpWebRequest) WebRequest.Create(url);
             request.Method = "GET";
             request.ContentType = "application/octet-stream";
@@ -864,6 +875,14 @@ public class DownloadQueueElement
     public ModInfo info;
     public bool notify = true;
     public bool lobby = false;
+    public FilePriority Priority = FilePriority.SpawnablePriority;
+}
+
+public enum FilePriority
+{
+    LevelPriority = 0,
+    AvatarPriority = 1,
+    SpawnablePriority = 2
 }
 
 public class DownloadAction
