@@ -120,7 +120,15 @@ namespace ModioModNetworker.Data
                 if (modInfoThreadRequests.TryDequeue(out request))
                 {
                     requestSize--;
-                    Make(request.modId, request.json, request.destination, request.originalModInfo, request.mature);
+                    try
+                    {
+                        Make(request.modId, request.json, request.destination, request.originalModInfo, request.mature);
+                    }
+                    catch (Exception e)
+                    {
+                        MelonLogger.Warning($"Make request failed : {request.modId} | {request} | {e}");
+                    }
+
                     if (requestSize == 0)
                     {
                         onFinished?.Invoke();
