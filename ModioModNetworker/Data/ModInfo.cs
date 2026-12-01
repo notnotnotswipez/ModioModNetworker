@@ -11,6 +11,7 @@ using LabFusion.Player;
 using LabFusion.Representation;
 using LabFusion.Utilities;
 using MelonLoader;
+using MelonLoader.Utils;
 using ModIoModNetworker.Ui;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
@@ -67,7 +68,7 @@ namespace ModioModNetworker.Data
                     ModFileManager.downloadingModId = modId;
                     if (!HelperMethods.IsAndroid())
                     {
-                        ModFileManager.DownloadFile(windowsDownloadLink, MelonUtils.GameDirectory + "\\temp.zip");
+                        ModFileManager.DownloadFile(windowsDownloadLink, MelonEnvironment.GameRootDirectory + "\\temp.zip");
                     }
                     else
                     {
@@ -265,7 +266,11 @@ namespace ModioModNetworker.Data
                 }
 
                 string modId = (string) totalModInfo["name_id"];
-                bool mature = ((int) totalModInfo["maturity_option"]) > 0;
+                bool mature = false;
+                if (totalModInfo["maturity_option"] != null)
+                {
+                    mature = ((int) totalModInfo["maturity_option"]) > 0;
+                }
                 ModFileManager.GetJson("@" + modId, (json) =>
                 {
                     modInfoThreadRequests.Enqueue(new ModInfoThreadRequest()
@@ -357,7 +362,8 @@ namespace ModioModNetworker.Data
                         {
                             associatedPlayer = null,
                             info = info,
-                            notify = true
+                            notify = true,
+                            Priority = FilePriority.LevelPriority
                         }))
                         {
                             MainClass.modNumericalsDownloadedDuringLobbySession.Add(info.numericalId);
@@ -391,7 +397,8 @@ namespace ModioModNetworker.Data
                         {
                             associatedPlayer = null,
                             info = info,
-                            notify = true
+                            notify = true,
+                            Priority = FilePriority.SpawnablePriority
                         }))
                         {
                             MainClass.modNumericalsDownloadedDuringLobbySession.Add(info.numericalId);
@@ -407,7 +414,8 @@ namespace ModioModNetworker.Data
                     {
                         associatedPlayer = null,
                         info = info,
-                        notify = true
+                        notify = true,
+                        Priority = FilePriority.AvatarPriority
                     });
                 }));
             }
@@ -442,7 +450,8 @@ namespace ModioModNetworker.Data
                             {
                                 associatedPlayer = playerId,
                                 info = info,
-                                notify = false
+                                notify = false,
+                                Priority = FilePriority.AvatarPriority
                             }))
                             {
                                 MainClass.modNumericalsDownloadedDuringLobbySession.Add(info.numericalId);
@@ -627,7 +636,7 @@ namespace ModioModNetworker.Data
             }
             catch (Exception e)
             {
-                MelonLogger.Error(e);
+                MelonLogger.Error($"AN ERROR OCCURED DURING MOD FETCHING : {e}");
                 modInfo.isValidMod = false;
                 action.Invoke(modInfo);
                 return;
