@@ -9,6 +9,7 @@ using Il2CppSLZ.Marrow.Forklift.Model;
 using Il2CppSystem.IO;
 using LabFusion.Player;
 using LabFusion.Representation;
+using LabFusion.UI.Popups;
 using LabFusion.Utilities;
 using MelonLoader;
 using MelonLoader.Utils;
@@ -31,6 +32,8 @@ namespace ModioModNetworker.Data
 
     public class ModInfo
     {
+        public bool VersionOverlap;
+        
         public bool isValidMod;
         public bool downloading;
         public bool mature;
@@ -66,6 +69,19 @@ namespace ModioModNetworker.Data
                     ModFileManager.isDownloading = true;
                     ModlistMenu.activeDownloadModInfo = this;
                     ModFileManager.downloadingModId = modId;
+                    
+                    if (MainClass.notificationToggle)
+                    {
+                        Notifier.Send(new Notification()
+                        {
+                            Title = new NotificationText($"Download Starting"),
+                            Message = new NotificationText($"{this.modName} is being downloaded..."),
+                            PopupLength = 2f,
+                            SaveToMenu = false,
+                            ShowPopup = true,
+                        });
+                    }
+                    
                     if (!HelperMethods.IsAndroid())
                     {
                         ModFileManager.DownloadFile(windowsDownloadLink, MelonEnvironment.GameRootDirectory + "\\temp.zip");
