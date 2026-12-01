@@ -69,12 +69,28 @@ namespace ModioModNetworker
         {
             mainCategory = Page.Root.CreatePage("ModIo Mod Networker", Color.cyan);
             NetworkerMenuController.AddCheckboxSetting("Override Fusion DL", MainClass.overrideFusionDL,
-            (b) =>
-            {
-                MainClass.overrideFusionDL = b;
-                MainClass.overrideFusionDLConfig.Value = b;
-                MainClass.melonPreferencesCategory.SaveToFile();
-            });
+                (b) =>
+                {
+                    MainClass.overrideFusionDL = b;
+                    MainClass.overrideFusionDLConfig.Value = b;
+                    MainClass.melonPreferencesCategory.SaveToFile();
+                });
+            
+            NetworkerMenuController.AddCheckboxSetting("Targeted version only (1.1, 1.2)", MainClass.overrideFusionDL,
+                (b) =>
+                {
+                    MainClass.targetedVersionOnly = b;
+                    MainClass.targetedVersionOnlyConfig.Value = b;
+                    MainClass.melonPreferencesCategory.SaveToFile();
+                });
+            
+            NetworkerMenuController.AddCheckboxSetting("Enable notifications", MainClass.overrideFusionDL,
+                (b) =>
+                {
+                    MainClass.notificationToggle = b;
+                    MainClass.notificationToggleConfig.Value = b;
+                    MainClass.melonPreferencesCategory.SaveToFile();
+                });
 
             NetworkerMenuController.AddCheckboxSetting("Auto Delete Lobby Mods", MainClass.tempLobbyMods,
             (b) =>
@@ -286,7 +302,8 @@ namespace ModioModNetworker
                             {
                                 associatedPlayer = null,
                                 info = modInfo,
-                                notify = true
+                                notify = true,
+                                Priority = Priority.LevelPriority
                             });
                             Refresh(true);
                         });
