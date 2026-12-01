@@ -125,10 +125,12 @@ namespace ModIoModNetworker.Ui
             installAllConfirm.onClick.AddListener(new Action(() => {
                 foreach (var modInfo in host)
                 {
+                    MelonLogger.Msg("[NetworkerMenuController] Installing mod: " + modInfo.modId);
                     ModFileManager.AddToQueue(new DownloadQueueElement()
                     {
                         associatedPlayer = null,
-                        info = modInfo
+                        info = modInfo,
+                        Priority = FilePriority.SpawnablePriority
                     });
                 }
             }));
@@ -412,11 +414,13 @@ namespace ModIoModNetworker.Ui
             {
                 if (viewedInfo.windowsDownloadLink != null)
                 {
+                    MelonLogger.Msg("[NetworkerMenuController] Installing mod from download link: " + viewedInfo.modId);
                     ModFileManager.AddToQueue(new DownloadQueueElement()
                     {
                         info = viewedInfo,
                         associatedPlayer = null,
-                        notify = true
+                        notify = true,
+                        Priority = FilePriority.SpawnablePriority
                     });
                 }
                 else {
