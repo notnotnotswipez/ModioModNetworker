@@ -16,6 +16,7 @@ using Il2CppSLZ.Marrow.SceneStreaming;
 using Il2CppSLZ.Marrow.Warehouse;
 using LabFusion.Player;
 using LabFusion.Representation;
+using LabFusion.UI.Popups;
 using LabFusion.Utilities;
 using MelonLoader;
 using ModioModNetworker;
@@ -182,14 +183,39 @@ namespace ModioModNetworker
         {
             ModInfo modInfo = queueElement.info;
 
+            if (modInfo.VersionOverlap)
+            {
+                Notifier.Send(new Notification()
+                {
+                    Title = new NotificationText($"Invalid Mod"),
+                    Message = new NotificationText($"{modInfo.modName} does not have a supported download format."),
+                    PopupLength = 3f,
+                    SaveToMenu = false,
+                    ShowPopup = true,
+                });
+                ModFileManager.UnSubscribe(modInfo.numericalId);
+                MelonLogger.Error($" the following mod does not have a supported download format : {modInfo.modId}");
+                return false;
+            }
+
             // Check if mod is in installed mods
             if (!modInfo.isValidMod)
             {
+                Notifier.Send(new Notification()
+                {
+                    Title = new NotificationText($"Invalid Mod"),
+                    Message = new NotificationText($"{modInfo.modName} is not a valid mod."),
+                    PopupLength = 3f,
+                    SaveToMenu = false,
+                    ShowPopup = true,
+                });
+                MelonLogger.Msg($"The following mod is invalid : {modInfo.modId}");
                 return false;
             }
 
             if (MainClass.blacklistedModIoIds.Contains(modInfo.modId) || MainClass.blacklistedModIoIds.Contains(modInfo.numericalId))
             {
+                MelonLogger.Msg($"The following mod is blacklisted : {modInfo.modName}");
                 return false;
             }
 
@@ -199,7 +225,7 @@ namespace ModioModNetworker
                 return false;
             }
 
-            if (!ignoreTag) {
+            if (!ignoreTag && MainClass.targetedVersionOnly) {
                 bool contains = false;
                 foreach (var tag in modInfo.tags) {
                     if (targetVersionStrings.Contains(tag)) {
@@ -207,6 +233,7 @@ namespace ModioModNetworker
                     }
                 }
                 if (!contains) {
+                    MelonLogger.Msg($"The following mod does not match targeted versions : {modInfo.modId}");
                     return false;
                 }
             }
@@ -221,6 +248,18 @@ namespace ModioModNetworker
             }
 
             if (modInfo.mature && !MainClass.downloadMatureContent) {
+                if (MainClass.notificationToggle)
+                {
+                    Notifier.Send(new Notification()
+                    {
+                        Title = new NotificationText($"Mature Mod Blocked"),
+                        Message = new NotificationText("A mature mod has been blocked."),
+                        PopupLength = 3f,
+                        SaveToMenu = false,
+                        ShowPopup = true,
+                    });
+                }
+                MelonLogger.Msg($"The following mod has been blocked due to being mature : {modInfo.modId}");
                 return false;
             }
             
@@ -240,7 +279,6 @@ namespace ModioModNetworker
                     {
                         outdated = true;
                     }
-
                     break;
                 }
             }
@@ -302,6 +340,9 @@ namespace ModioModNetworker
                     byte[] buffer = new byte[4096];
                     int bytesReceived;
 
+                    int nextProgress = 5;
+                    int IncrementProgress = 10;
+                    bool notified = false;
                     using (FileStream fs = new FileStream(path, FileMode.CreateNew))
                     {
                         while ((bytesReceived = await streamToReadFrom.ReadAsync(buffer, 0, buffer.Length)) > 0)
@@ -310,9 +351,27 @@ namespace ModioModNetworker
                             bytesRead += bytesReceived;
 
                             double percentage = (double)bytesRead / totalBytes * 100;
-                            if (percentage % 20.0 == 0.0)
+
+                            if (percentage >= 50 && !notified)
+                            {
+                                notified = true;
+                                if (MainClass.notificationToggle)
+                                {
+                                    Notifier.Send(new Notification()
+                                    {
+                                        Title = new NotificationText($"Download Progress"),
+                                        Message = new NotificationText($"Asset is {percentage:F0}% downloaded"),
+                                        PopupLength = 1f,
+                                        SaveToMenu = false,
+                                        ShowPopup = true,
+                                    });
+                                }
+                            }
+                            
+                            if (percentage >= nextProgress)
                             {
                                 MelonLogger.Msg($"[Download] Progress: {percentage:F2}% for {path}");
+                                nextProgress += IncrementProgress;
                             }
                             OnDownloadProgressChanged(percentage);
                         }
