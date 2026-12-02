@@ -298,7 +298,7 @@ namespace ModioModNetworker
             }
 
             queue.Add(queueElement);
-            MelonLogger.Msg($"[Queue] Added mod {queueElement.info.modId} (Priority: {queueElement.Priority}, AssociatedPlayer: {queueElement.associatedPlayer?.ToString() ?? "null"})");
+            MelonLogger.Warning($"[Queue] Added mod {queueElement.info.modId} (Priority: {queueElement.Priority}, AssociatedPlayer: {queueElement.associatedPlayer?.ToString() ?? "null"})");
             return true;
         }
 
