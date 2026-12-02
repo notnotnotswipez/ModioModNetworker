@@ -165,7 +165,7 @@ namespace ModioModNetworker
                     {
                         queue.RemoveAt(0);
                         activeDownloadQueueElement = queueElement;
-                        MelonLogger.Msg("Downloading mod " + queueElement.info.modId);
+                        MelonLogger.Msg("Downloading mod : " + queueElement.info.modId);
                         if (activeDownloadQueueElement.associatedPlayer != null)
                         {
                             if (AvatarDownloadBar.bars.TryGetValue(activeDownloadQueueElement.associatedPlayer, out var bar))
@@ -209,13 +209,13 @@ namespace ModioModNetworker
                     SaveToMenu = false,
                     ShowPopup = true,
                 });
-                MelonLogger.Msg($"The following mod is invalid : {modInfo.modId}");
+                MelonLogger.Error($"The following mod is invalid : {modInfo.modId}");
                 return false;
             }
 
             if (MainClass.blacklistedModIoIds.Contains(modInfo.modId) || MainClass.blacklistedModIoIds.Contains(modInfo.numericalId))
             {
-                MelonLogger.Msg($"The following mod is blacklisted : {modInfo.modName}");
+                MelonLogger.Warning($"The following mod is blacklisted : {modInfo.modName}");
                 return false;
             }
 
@@ -233,7 +233,7 @@ namespace ModioModNetworker
                     }
                 }
                 if (!contains) {
-                    MelonLogger.Msg($"The following mod does not match targeted versions : {modInfo.modId}");
+                    MelonLogger.Warning($"The following mod does not match targeted versions : {modInfo.modId}");
                     return false;
                 }
             }
@@ -259,7 +259,7 @@ namespace ModioModNetworker
                         ShowPopup = true,
                     });
                 }
-                MelonLogger.Msg($"The following mod has been blocked due to being mature : {modInfo.modId}");
+                MelonLogger.Warning($"The following mod has been blocked due to being mature : {modInfo.modId}");
                 return false;
             }
             
