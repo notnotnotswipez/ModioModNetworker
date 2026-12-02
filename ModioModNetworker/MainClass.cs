@@ -42,6 +42,7 @@ using LabFusion.Downloading.ModIO;
 using ThunderstoreModAssistant.Utilities;
 using LabFusion.Network.Serialization;
 using LabFusion.UI.Popups;
+using MelonLoader.Utils;
 
 namespace ModioModNetworker
 {
@@ -52,8 +53,7 @@ namespace ModioModNetworker
     
     public class MainClass : MelonMod
     {
-
-        private static string MODIO_MODNETWORKER_DIRECTORY = MelonUtils.GameDirectory + "/ModIoModNetworker";
+        private static string MODIO_MODNETWORKER_DIRECTORY = MelonEnvironment.GameRootDirectory + "/ModIoModNetworker";
         private static string MODIO_AUTH_TXT_DIRECTORY = MODIO_MODNETWORKER_DIRECTORY+"/auth.txt";
         private static string MODIO_BLACKLIST_TXT_DIRECTORY = MODIO_MODNETWORKER_DIRECTORY+"/blacklist.txt";
 
@@ -92,6 +92,9 @@ namespace ModioModNetworker
         public static MelonPreferences_Entry<bool> overrideFusionDLConfig;
         public static MelonPreferences_Entry<float> maxAutoDownloadMbConfig;
         public static MelonPreferences_Entry<float> maxLevelAutoDownloadGbConfig;
+        
+        public static MelonPreferences_Entry<bool> notificationToggleConfig;
+        public static MelonPreferences_Entry<bool> targetedVersionOnlyConfig;
 
         public static float maxAutoDownloadMb = 500f;
         public static bool autoDownloadAvatars = true;
@@ -102,6 +105,8 @@ namespace ModioModNetworker
         public static bool tempLobbyMods = false;
         public static bool useRepo = false;
         public static bool overrideFusionDL = false;
+        public static bool notificationToggle = true;
+        public static bool targetedVersionOnly = false;
 
         public static List<string> modNumericalsDownloadedDuringLobbySession = new List<string>();
         
@@ -112,7 +117,7 @@ namespace ModioModNetworker
 
         public static bool confirmedHostHasIt = false;
         private static bool loadedInstalled = false;
-
+        
         public static bool handlingInstalled = false;
         public static bool handlingSubscribed = false;
         private bool assetWarehouseLoaded = false;
@@ -122,7 +127,7 @@ namespace ModioModNetworker
 
 
             melonPreferencesCategory = MelonPreferences.CreateCategory("ModioModNetworker");
-            melonPreferencesCategory.SetFilePath(MelonUtils.UserDataDirectory + "/ModioModNetworker.cfg");
+            melonPreferencesCategory.SetFilePath(MelonEnvironment.UserDataDirectory + "/ModioModNetworker.cfg");
             modsDirectory =
                 melonPreferencesCategory.CreateEntry<string>("ModDirectoryPath",
                     Application.persistentDataPath + "/Mods");
@@ -134,6 +139,10 @@ namespace ModioModNetworker
             maxAutoDownloadMbConfig = melonPreferencesCategory.CreateEntry<float>("MaxAutoDownloadMb", 500f);
             downloadMatureContentConfig = melonPreferencesCategory.CreateEntry<bool>("DownloadMatureContent", false);
             overrideFusionDLConfig = melonPreferencesCategory.CreateEntry<bool>("OverrideFusionDL", true);
+            
+            notificationToggleConfig = melonPreferencesCategory.CreateEntry<bool>("EnableNotifications", true, "If set to false, disables most download notifications.");
+
+            targetedVersionOnlyConfig = melonPreferencesCategory.CreateEntry<bool>("TargetedVersionOnly", false, "Whenever the downloader only allows versions tagged 1.1 and 1.2.");
 
             maxAutoDownloadMb = maxAutoDownloadMbConfig.Value;
             autoDownloadAvatars = autoDownloadAvatarsConfig.Value;
@@ -144,6 +153,9 @@ namespace ModioModNetworker
             levelMaxGb = maxLevelAutoDownloadGbConfig.Value;
             useRepo = false;
             overrideFusionDL = overrideFusionDLConfig.Value;
+
+            targetedVersionOnly = targetedVersionOnlyConfig.Value;
+            notificationToggle = notificationToggleConfig.Value;
 
             ModFileManager.MOD_FOLDER_PATH = modsDirectory.Value;
 
@@ -426,7 +438,7 @@ namespace ModioModNetworker
                         subtitle = "This mod has been updated and reloaded.";
                     }
 
-                    if (ModFileManager.activeDownloadQueueElement.notify)
+                    if (ModFileManager.activeDownloadQueueElement.notify && notificationToggle)
                     {
                         Notifier.Send(new Notification()
                         {
@@ -476,11 +488,13 @@ namespace ModioModNetworker
                                 return;
                             }
 
+                            MelonLogger.Msg("[MainClass] Adding avatar mod to queue: " + modInfo.modId);
                             ModFileManager.AddToQueue(new DownloadQueueElement()
                             {
                                 associatedPlayer = null,
                                 info = modInfo,
-                                notify = false
+                                notify = false,
+                                Priority = FilePriority.AvatarPriority
                             });
                         }
                     }
@@ -628,10 +642,12 @@ namespace ModioModNetworker
                 toRemoveSubscribedModIoIds.Add(modInfo.numericalId);
             }
 
+            // MelonLogger.Msg("[MainClass] ReceiveSubModInfo - Adding mod to queue: " + modInfo.modName + " | " + modInfo.modId);
             ModFileManager.AddToQueue(new DownloadQueueElement()
             {
                 associatedPlayer = null,
-                info = modInfo
+                info = modInfo,
+                Priority = FilePriority.SpawnablePriority
             }, ignoreTag);
 
             subscribedModIoNumericalIds.Add(modInfo.numericalId);
@@ -705,7 +721,11 @@ namespace ModioModNetworker
 
                     Data.ModInfo modInfo = Data.ModInfo.MakeFromDynamic((dynamic)modEntry["modfile"], name);
                     modInfo.isValidMod = false;
-                    modInfo.mature = ((int)modEntry["maturity_option"]) > 0;
+                    modInfo.mature = false;
+                    if (modEntry["maturity_option"] != null)
+                    {
+                        modInfo.mature = ((int)modEntry["maturity_option"]) > 0;
+                    }
                     modInfo.modName = modTitle;
                     modInfo.thumbnailLink = thumbnailLink;
                     modInfo.modSummary = summary;
@@ -797,6 +817,7 @@ namespace ModioModNetworker
                     string[] split = modUrl.Split('/');
                     string name = split[split.Length - 1];
                     bool valid = true;
+                    bool overlap = false;
                     int windowsId = 0;
                     int androidId = 0;
                     foreach (var platform in sub["platforms"])
@@ -818,13 +839,15 @@ namespace ModioModNetworker
                             break;
                         }
                     }
-
+                    
+                    // Kept as it causes big oopsies
                     if (windowsId != 0)
                     {
                         if (androidId != 0)
                         {
                             if (windowsId == androidId)
                             {
+                                overlap = true;
                                 valid = false;
                             }
                         }
@@ -837,7 +860,12 @@ namespace ModioModNetworker
 
                     Data.ModInfo modInfo = Data.ModInfo.MakeFromDynamic((dynamic)sub["modfile"], name);
                     modInfo.isValidMod = false;
-                    modInfo.mature = (int)sub["maturity_option"] > 0;
+                    modInfo.VersionOverlap = overlap;
+                    modInfo.mature = false;
+                    if (sub["maturity_option"] != null)
+                    {
+                        modInfo.mature = (int)sub["maturity_option"] > 0;
+                    }
                     modInfo.modName = modTitle;
                     modInfo.thumbnailLink = thumbnailLink;
                     modInfo.modSummary = summary;
@@ -1159,6 +1187,7 @@ namespace ModioModNetworker
 
         private void SendAllMods()
         {
+            MelonLogger.Msg("[MainClass] SendAllMods called - " + subscribedMods.Count + " mods to send");
             int index = 0;
             foreach (Data.ModInfo id in subscribedMods)
             {

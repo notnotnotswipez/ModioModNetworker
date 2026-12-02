@@ -151,11 +151,13 @@ namespace ModioModNetworker
                                             modInfo.temp = true;
                                         }
 
+                                        MelonLogger.Msg("[ModlistMessage] Adding spawnable mod to queue: " + modInfo.modId);
                                         if (ModFileManager.AddToQueue(new DownloadQueueElement()
                                         {
                                             associatedPlayer = data.playerId,
                                             info = modInfo,
-                                            notify = true
+                                            notify = true,
+                                            Priority = FilePriority.SpawnablePriority
                                         }))
                                         {
                                             MainClass.modNumericalsDownloadedDuringLobbySession.Add(modInfo.numericalId);
@@ -195,11 +197,13 @@ namespace ModioModNetworker
                                             modInfo.temp = true;
                                         }
 
+                                        MelonLogger.Msg("[ModlistMessage] Adding spawnable mod to queue (LEVEL case): " + modInfo.modId);
                                         if (ModFileManager.AddToQueue(new DownloadQueueElement()
                                         {
                                             associatedPlayer = null,
                                             info = modInfo,
-                                            notify = true
+                                            notify = true,
+                                            Priority = FilePriority.SpawnablePriority
                                         }))
                                         {
                                             MainClass.modNumericalsDownloadedDuringLobbySession.Add(modInfo.numericalId);
@@ -240,11 +244,13 @@ namespace ModioModNetworker
                                             modInfo.temp = true;
                                         }
 
+                                        MelonLogger.Msg("[ModlistMessage] Adding spawnable mod to queue (LEVEL case): " + modInfo.modId);
                                         if (ModFileManager.AddToQueue(new DownloadQueueElement()
                                         {
                                             associatedPlayer = null,
                                             info = modInfo,
-                                            notify = true
+                                            notify = true,
+                                            Priority = FilePriority.SpawnablePriority
                                         }))
                                         {
                                             MainClass.modNumericalsDownloadedDuringLobbySession.Add(modInfo.numericalId);

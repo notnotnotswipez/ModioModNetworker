@@ -63,6 +63,11 @@ namespace ModioModNetworker.Queue
 
         private static void Handle(SpawnResponseData data)
         {
+            if (data == null || data.SpawnData == null)
+            {
+                return;
+            }
+
             var crateRef = new SpawnableCrateReference(data.SpawnData.Barcode);
 
             var spawnable = new Spawnable()

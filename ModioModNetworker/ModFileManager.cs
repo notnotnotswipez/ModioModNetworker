@@ -16,6 +16,7 @@ using Il2CppSLZ.Marrow.SceneStreaming;
 using Il2CppSLZ.Marrow.Warehouse;
 using LabFusion.Player;
 using LabFusion.Representation;
+using LabFusion.UI.Popups;
 using LabFusion.Utilities;
 using MelonLoader;
 using ModioModNetworker;
@@ -155,12 +156,25 @@ namespace ModioModNetworker
 
                 if (queue.Count > 0)
                 {
+                    MelonLogger.Msg($"[Queue] Queue has {queue.Count} items - Priorities: {string.Join(", ", queue.Select(x => x.Priority.ToString()))}");
+                    // Sort by priority: level first, then avatar, then spawnables
+                    // Then sort by file size (lowest first) while keeping the priority
+                    queue.Sort((a, b) =>
+                    {
+                        int priorityResult = a.Priority.CompareTo(b.Priority);
+                        if (priorityResult != 0)
+                            return priorityResult;
+
+                        return a.info.fileSizeKB.CompareTo(b.info.fileSizeKB);
+                    });
+
+                    MelonLogger.Msg("[Queue] Sorted queue by priority (LevelPriority=0, AvatarPriority=1, SpawnablePriority=2)");
                     DownloadQueueElement queueElement = queue[0];
                     if (queueElement.info.Download())
                     {
                         queue.RemoveAt(0);
                         activeDownloadQueueElement = queueElement;
-                        MelonLogger.Msg("Downloading mod " + queueElement.info.modId);
+                        MelonLogger.Msg("Downloading mod : " + queueElement.info.modId);
                         if (activeDownloadQueueElement.associatedPlayer != null)
                         {
                             if (AvatarDownloadBar.bars.TryGetValue(activeDownloadQueueElement.associatedPlayer, out var bar))
@@ -178,14 +192,39 @@ namespace ModioModNetworker
         {
             ModInfo modInfo = queueElement.info;
 
+            if (modInfo.VersionOverlap)
+            {
+                Notifier.Send(new Notification()
+                {
+                    Title = new NotificationText($"Invalid Mod"),
+                    Message = new NotificationText($"{modInfo.modName} does not have a supported download format."),
+                    PopupLength = 3f,
+                    SaveToMenu = false,
+                    ShowPopup = true,
+                });
+                ModFileManager.UnSubscribe(modInfo.numericalId);
+                MelonLogger.Error($" the following mod does not have a supported download format : {modInfo.modId}");
+                return false;
+            }
+
             // Check if mod is in installed mods
             if (!modInfo.isValidMod)
             {
+                Notifier.Send(new Notification()
+                {
+                    Title = new NotificationText($"Invalid Mod"),
+                    Message = new NotificationText($"{modInfo.modName} is not a valid mod."),
+                    PopupLength = 3f,
+                    SaveToMenu = false,
+                    ShowPopup = true,
+                });
+                MelonLogger.Error($"The following mod is invalid : {modInfo.modId}");
                 return false;
             }
 
             if (MainClass.blacklistedModIoIds.Contains(modInfo.modId) || MainClass.blacklistedModIoIds.Contains(modInfo.numericalId))
             {
+                MelonLogger.Warning($"The following mod is blacklisted : {modInfo.modName}");
                 return false;
             }
 
@@ -195,7 +234,7 @@ namespace ModioModNetworker
                 return false;
             }
 
-            if (!ignoreTag) {
+            if (!ignoreTag && MainClass.targetedVersionOnly) {
                 bool contains = false;
                 foreach (var tag in modInfo.tags) {
                     if (targetVersionStrings.Contains(tag)) {
@@ -203,6 +242,7 @@ namespace ModioModNetworker
                     }
                 }
                 if (!contains) {
+                    MelonLogger.Warning($"The following mod does not match targeted versions : {modInfo.modId}");
                     return false;
                 }
             }
@@ -217,6 +257,18 @@ namespace ModioModNetworker
             }
 
             if (modInfo.mature && !MainClass.downloadMatureContent) {
+                if (MainClass.notificationToggle)
+                {
+                    Notifier.Send(new Notification()
+                    {
+                        Title = new NotificationText($"Mature Mod Blocked"),
+                        Message = new NotificationText("A mature mod has been blocked."),
+                        PopupLength = 3f,
+                        SaveToMenu = false,
+                        ShowPopup = true,
+                    });
+                }
+                MelonLogger.Warning($"The following mod has been blocked due to being mature : {modInfo.modId}");
                 return false;
             }
             
@@ -236,7 +288,6 @@ namespace ModioModNetworker
                     {
                         outdated = true;
                     }
-
                     break;
                 }
             }
@@ -256,6 +307,7 @@ namespace ModioModNetworker
             }
 
             queue.Add(queueElement);
+            MelonLogger.Warning($"[Queue] Added mod {queueElement.info.modId} (Priority: {queueElement.Priority}, AssociatedPlayer: {queueElement.associatedPlayer?.ToString() ?? "null"})");
             return true;
         }
 
@@ -297,6 +349,8 @@ namespace ModioModNetworker
                     byte[] buffer = new byte[4096];
                     int bytesReceived;
 
+                    int nextProgress = 5;
+                    int IncrementProgress = 10;
                     using (FileStream fs = new FileStream(path, FileMode.CreateNew))
                     {
                         while ((bytesReceived = await streamToReadFrom.ReadAsync(buffer, 0, buffer.Length)) > 0)
@@ -304,18 +358,26 @@ namespace ModioModNetworker
                             await fs.WriteAsync(buffer, 0, bytesReceived);
                             bytesRead += bytesReceived;
 
-                            double percentage = (double) bytesRead / totalBytes * 100;
+                            double percentage = (double)bytesRead / totalBytes * 100;
+                            
+                            if (percentage >= nextProgress)
+                            {
+                                MelonLogger.Msg($"[Download] Progress: {percentage:F2}% for {path}");
+                                nextProgress += IncrementProgress;
+                            }
                             OnDownloadProgressChanged(percentage);
                         }
                     }
                 }
 
+                MelonLogger.Msg("[Download] Download completed for " + path);
                 OnDownloadFileCompleted();
             }
         }
 
         public static async Task DownloadFileAsync(string url, string path)
         {
+            MelonLogger.Msg("[Download] DownloadFileAsync started for " + url + " -> " + path);
             /*HttpWebRequest request = (HttpWebRequest) WebRequest.Create(url);
             request.Method = "GET";
             request.ContentType = "application/octet-stream";
@@ -864,6 +926,14 @@ public class DownloadQueueElement
     public ModInfo info;
     public bool notify = true;
     public bool lobby = false;
+    public FilePriority Priority = FilePriority.SpawnablePriority;
+}
+
+public enum FilePriority
+{
+    LevelPriority = 0,
+    AvatarPriority = 1,
+    SpawnablePriority = 2
 }
 
 public class DownloadAction
