@@ -120,14 +120,12 @@ namespace ModioModNetworker.Data
                 if (modInfoThreadRequests.TryDequeue(out request))
                 {
                     requestSize--;
-                    try
+                    if (string.IsNullOrEmpty(request.json) || string.IsNullOrEmpty(request.modId))
                     {
-                        Make(request.modId, request.json, request.destination, request.originalModInfo, request.mature);
+                        MelonLogger.Warning($"[HandleQueue] Skipping null/empty mod info request for mod {request.modId ?? "null"}.");
+                        return;
                     }
-                    catch (Exception e)
-                    {
-                        MelonLogger.Warning($"Make request failed : {request.modId} | {request} | {e}");
-                    }
+                    Make(request.modId, request.json, request.destination, request.originalModInfo, request.mature);
 
                     if (requestSize == 0)
                     {
@@ -660,7 +658,9 @@ namespace ModioModNetworker.Data
             }
             catch (Exception e)
             {
-                MelonLogger.Error($"AN ERROR OCCURED DURING MOD FETCHING : {e}");
+                MelonLogger.Error($"AN ERROR ON MOD FETCH ' {modInfo.modName} ' : {e} | {modInfo}");
+                MelonLogger.Warning($" {modInfo.modName} : {modInfo}");
+                MelonLogger.Warning($" {modInfo.modName} : {modId} , {json} , {destination} , {originalModInfo} , {mature}");
                 modInfo.isValidMod = false;
                 action.Invoke(modInfo);
                 return;
