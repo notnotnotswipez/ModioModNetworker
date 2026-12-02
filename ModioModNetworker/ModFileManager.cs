@@ -158,7 +158,16 @@ namespace ModioModNetworker
                 {
                     MelonLogger.Msg($"[Queue] Queue has {queue.Count} items - Priorities: {string.Join(", ", queue.Select(x => x.Priority.ToString()))}");
                     // Sort by priority: level first, then avatar, then spawnables
-                    queue.Sort((a, b) => a.Priority.CompareTo(b.Priority));
+                    // Then sort by file size (lowest first) while keeping the priority
+                    queue.Sort((a, b) =>
+                    {
+                        int priorityResult = a.Priority.CompareTo(b.Priority);
+                        if (priorityResult != 0)
+                            return priorityResult;
+
+                        return a.info.fileSizeKB.CompareTo(b.info.fileSizeKB);
+                    });
+
                     MelonLogger.Msg("[Queue] Sorted queue by priority (LevelPriority=0, AvatarPriority=1, SpawnablePriority=2)");
                     DownloadQueueElement queueElement = queue[0];
                     if (queueElement.info.Download())
